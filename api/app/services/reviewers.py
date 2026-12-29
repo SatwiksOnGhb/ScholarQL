@@ -160,6 +160,8 @@ async def _find_reviewers(abstract: str, author_ids: list[str], k: int) -> Revie
         for c in chosen
     }
     titles = await paper_summaries([pid for r in ranked.values() for pid, _ in r])
+    if titles:  # leave out papers hidden or removed in PostgreSQL
+        ranked = {a: [(pid, s) for pid, s in r if pid in titles] for a, r in ranked.items()}
     inst_ids = {c.institution_id for c in chosen if c.institution_id} | set(blocked_institutions)
     inst_names = await institution_names(list(inst_ids))
 

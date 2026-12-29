@@ -86,15 +86,18 @@ class ContentStore(DocumentStore):
             (ids,),
             cap=len(ids) or 1,
         ).rows
+        # A paper PostgreSQL doesn't return is hidden (row-level security) or removed: leave it
+        # out, even if MongoDB still has its text
         meta = {pid: (title, year) for pid, title, year in rows}
         return [
             {
                 "paper_id": d["_id"],
-                "title": meta.get(d["_id"], (None, None))[0] or d["_id"],
+                "title": meta[d["_id"]][0],
                 "abstract": d.get("abstract") or "",
-                "publication_year": meta.get(d["_id"], (None, d.get("year")))[1],
+                "publication_year": meta[d["_id"]][1],
             }
             for d in docs
+            if d["_id"] in meta
         ]
 
     def all(self) -> list[dict]:
@@ -105,7 +108,8 @@ class ContentStore(DocumentStore):
 
     def get(self, paper_id: str) -> dict:
         doc = self.mongo.paper_content.find_one({"_id": paper_id}, {"abstract": 1, "year": 1})
-        return self._with_titles([doc])[0] if doc else {}
+        found = self._with_titles([doc]) if doc else []
+        return found[0] if found else {}
 
     def save_log(self, event: dict) -> bool:
         return False
@@ -286,7 +290,7 @@ def _jsonable(value: Any) -> Any:
 def _explanation(out: dict) -> str:
     if out["route"] == "sql":
         how = (
-            "B's rule-based SQL compiler"
+            "the rule-based SQL compiler"
             if out["generator"] == "local"
             else f"{out['generator'].title()} ({out.get('model', 'LLM')}), {out['strategy']}"
         )

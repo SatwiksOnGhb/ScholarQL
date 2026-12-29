@@ -43,14 +43,14 @@ export function AccuracyChart({ rows }: { rows: Cell[] }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Legend routes={routes} />
-        <Button variant="ghost" size="sm" onClick={() => setShowTable((s) => !s)}>
+        <Button variant="outline" size="sm" onClick={() => setShowTable((s) => !s)}>
           {showTable ? "Show chart" : "Show table"}
         </Button>
       </div>
       {showTable ? (
         <AccuracyTable data={data} routes={routes} />
       ) : (
-        <div className="h-72">
+        <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: -8 }}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
@@ -59,7 +59,7 @@ export function AccuracyChart({ rows }: { rows: Cell[] }) {
                 tickFormatter={shortWeek}
                 tickLine={false}
                 axisLine={{ stroke: "var(--border)" }}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
               />
               <YAxis
                 domain={[0, 100]}
@@ -67,7 +67,7 @@ export function AccuracyChart({ rows }: { rows: Cell[] }) {
                 tickFormatter={(v) => `${v}%`}
                 tickLine={false}
                 axisLine={false}
-                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 13 }}
               />
               <Tooltip
                 cursor={{ stroke: "var(--muted-foreground)", strokeWidth: 1 }}
@@ -82,8 +82,8 @@ export function AccuracyChart({ rows }: { rows: Cell[] }) {
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  dot={{ r: 4, fill: ROUTE_COLOR[route], stroke: "var(--background)", strokeWidth: 2 }}
-                  activeDot={{ r: 5, stroke: "var(--background)", strokeWidth: 2 }}
+                  dot={{ r: 4, fill: ROUTE_COLOR[route], stroke: "var(--card)", strokeWidth: 2 }}
+                  activeDot={{ r: 5, stroke: "var(--card)", strokeWidth: 2 }}
                   connectNulls={false}
                   isAnimationActive={false}
                 />
@@ -148,7 +148,7 @@ function AccuracyTooltip({
 function AccuracyTable({ data, routes }: { data: Point[]; routes: Route[] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full">
         <caption className="sr-only">Accuracy by route and week</caption>
         <thead>
           <tr className="border-b text-left text-muted-foreground">

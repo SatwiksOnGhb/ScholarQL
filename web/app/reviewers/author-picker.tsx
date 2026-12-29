@@ -34,14 +34,14 @@ export function AuthorPicker({
 
   return (
     <div className="space-y-2">
-      <label htmlFor={inputId} className="text-sm font-medium">
+      <label htmlFor={inputId} className="block font-medium">
         Submitting authors <span className="font-normal text-muted-foreground">(optional)</span>
       </label>
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="Selected authors">
           {selected.map((a) => (
             <li key={a.author_id}>
-              <Badge variant="secondary" className="gap-1 pr-1">
+              <Badge variant="secondary" className="h-8 gap-1 pr-1 text-sm">
                 {a.name}
                 <button
                   type="button"
@@ -67,16 +67,16 @@ export function AuthorPicker({
         {q.length >= 2 && text.trim().length >= 2 && (
           <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border bg-popover shadow-md">
             {matches.isPending ? (
-              <p className="px-3 py-2 text-sm text-muted-foreground">Searching…</p>
+              <p className="px-3 py-2.5 text-muted-foreground">Searching…</p>
             ) : options.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-muted-foreground">No matching authors</p>
+              <p className="px-3 py-2.5 text-muted-foreground">No matching authors</p>
             ) : (
               <ul aria-label="Matching authors">
                 {options.map((a) => (
                   <li key={a.author_id}>
                     <button
                       type="button"
-                      className="flex w-full items-baseline justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-muted"
+                      className="flex w-full items-baseline justify-between gap-3 px-3 py-2.5 text-left hover:bg-muted"
                       onClick={() => {
                         onChange([...selected, a]);
                         setText("");
@@ -84,11 +84,14 @@ export function AuthorPicker({
                     >
                       <span>
                         {a.name}
+                        {options.some(
+                          (o) => o.name === a.name && o.author_id !== a.author_id,
+                        ) && <span className="text-muted-foreground"> · {a.author_id}</span>}
                         {a.institution_name && (
                           <span className="text-muted-foreground"> · {a.institution_name}</span>
                         )}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">
+                      <span className="shrink-0 text-sm text-muted-foreground">
                         {a.paper_count} {a.paper_count === 1 ? "paper" : "papers"}
                       </span>
                     </button>

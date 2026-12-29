@@ -2,16 +2,17 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
 
-import { NativeSelect } from "@/components/native-select";
-import { EmptyState, QueryResult } from "@/components/query-state";
+import { QueryResult } from "@/components/query-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { api, type Schemas, unwrap } from "@/lib/api";
 
+import { CitationExplorer } from "./citation-explorer";
+
 type Paper = Schemas["Paper"];
-type Graph = Schemas["CitationGraph"];
+const AUTHORS_SHOWN = 6;
 
 export function PaperView({ id }: { id: string }) {
   const paper = useQuery({
@@ -21,7 +22,7 @@ export function PaperView({ id }: { id: string }) {
   return (
     <QueryResult query={paper}>
       {(p) => (
-        <div className="space-y-8">
+        <div className="space-y-12">
           <PaperDetails paper={p} />
           <CitationExplorer id={p.paper_id} />
         </div>
@@ -41,185 +42,135 @@ function PaperDetails({ paper }: { paper: Paper }) {
   ].filter(Boolean) as { label: string; href: string }[];
 
   return (
-    <article className="space-y-4">
-      <div className="space-y-2">
-        <h2 className="text-xl font-semibold leading-snug">{paper.title}</h2>
-        <p className="text-sm text-muted-foreground">
+    <article className="space-y-8">
+      <header className="max-w-4xl space-y-3">
+        <h1 className="font-serif text-3xl leading-tight font-semibold text-balance sm:text-4xl">
+          {paper.title}
+        </h1>
+        <p className="text-lg text-muted-foreground">
           {[paper.year, paper.venue?.name].filter(Boolean).join(" · ")}
         </p>
-      </div>
+      </header>
 
-      <p className="text-sm">
-        {paper.authors.map((a, i) => (
-          <span key={a.author_id}>
-            {i > 0 && ", "}
-            <span className="font-medium">{a.name}</span>
-            {a.institution && (
-              <span className="text-muted-foreground"> ({a.institution.name})</span>
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-6">
+          {paper.tldr && (
+            <div className="space-y-1">
+              <h2 className="text-lg font-semibold">In short</h2>
+              <p className="max-w-[70ch] text-lg leading-relaxed">{paper.tldr}</p>
+            </div>
+          )}
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold">Abstract</h2>
+            {paper.abstract ? (
+              <p className="max-w-[70ch] leading-relaxed">{paper.abstract}</p>
+            ) : (
+              <p className="text-muted-foreground">
+                This collection has no abstract for this paper.
+              </p>
             )}
-          </span>
-        ))}
-      </p>
-
-      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-        <div>
-          <dt className="text-muted-foreground">Citations in corpus</dt>
-          <dd className="font-medium tabular-nums">{paper.citation_count}</dd>
-        </div>
-        {paper.pagerank != null && (
-          <div>
-            <dt className="text-muted-foreground">PageRank</dt>
-            <dd className="font-medium tabular-nums">{paper.pagerank.toFixed(5)}</dd>
           </div>
-        )}
-        {links.length > 0 && (
-          <div>
-            <dt className="text-muted-foreground">Links</dt>
-            <dd className="flex gap-3">
-              {links.map((l) => (
-                <a
-                  key={l.label}
-                  href={l.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 underline underline-offset-4"
-                >
-                  {l.label}
-                  <ExternalLink className="size-3" />
-                </a>
+          {paper.topics.length > 0 && (
+            <ul className="flex flex-wrap gap-2" aria-label="Topics">
+              {paper.topics.map((t) => (
+                <li key={t.topic_id}>
+                  <Badge variant="secondary" className="h-7 text-sm">
+                    {t.name}
+                  </Badge>
+                </li>
               ))}
-            </dd>
-          </div>
-        )}
-      </dl>
+            </ul>
+          )}
+        </div>
 
-      {paper.topics.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Topics">
-          {paper.topics.map((t) => (
-            <li key={t.topic_id}>
-              <Badge variant="secondary">{t.name}</Badge>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {paper.tldr && (
-        <p className="rounded-lg bg-muted/50 p-3 text-sm">
-          <span className="font-medium">TL;DR </span>
-          {paper.tldr}
-        </p>
-      )}
-      {paper.abstract && <p className="text-sm leading-relaxed">{paper.abstract}</p>}
+        <aside className="panel divide-y">
+          <dl className="grid grid-cols-2 gap-4 p-5">
+            <div title="Citations from papers in this collection">
+              <dd className="text-3xl font-semibold tabular-nums">
+                {paper.citation_count.toLocaleString("en-US")}
+              </dd>
+              <dt className="text-sm text-muted-foreground">Citations here</dt>
+            </div>
+            {paper.pagerank != null && (
+              <div title="Influence, counting who the citing papers are. Higher is more influential">
+                <dd className="text-3xl font-semibold tabular-nums">{paper.pagerank.toFixed(5)}</dd>
+                <dt className="text-sm text-muted-foreground">PageRank</dt>
+              </div>
+            )}
+          </dl>
+          {links.length > 0 && (
+            <ul className="flex flex-wrap gap-x-5 gap-y-2 p-5" aria-label="Find this paper on">
+              {links.map((l) => (
+                <li key={l.label}>
+                  <a
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-link underline-offset-4 hover:underline"
+                  >
+                    {l.label}
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Authors authors={paper.authors} />
+        </aside>
+      </div>
     </article>
   );
 }
 
-function CitationExplorer({ id }: { id: string }) {
-  const [depth, setDepth] = useState(1);
-  const graph = useQuery({
-    queryKey: ["citations", id, depth],
-    queryFn: () =>
-      unwrap(
-        api.GET("/papers/{paper_id}/citations", {
-          params: { path: { paper_id: id }, query: { depth } },
-        }),
-      ),
-  });
-
+function Authors({ authors }: { authors: Paper["authors"] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? authors : authors.slice(0, AUTHORS_SHOWN);
   return (
-    <section className="space-y-4" aria-labelledby="citations-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="citations-heading" className="text-lg font-semibold">
-          Citation explorer
-        </h2>
-        <label className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Hops</span>
-          <NativeSelect value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
-            {[1, 2, 3].map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
-            ))}
-          </NativeSelect>
-        </label>
-      </div>
-      <QueryResult query={graph}>{(g) => <CitationLists graph={g} />}</QueryResult>
+    <section className="space-y-3 p-5" aria-labelledby="authors-heading">
+      <h2 id="authors-heading" className="font-semibold">
+        {authors.length === 1 ? "Author" : `${authors.length} authors`}
+      </h2>
+      {authors.length === 0 && (
+        <p className="text-muted-foreground">The source data names no authors.</p>
+      )}
+      <ol className="space-y-3">
+        {shown.map((a) => (
+          <li key={a.author_id}>
+            <p className="font-medium">{a.name}</p>
+            {a.institution && (
+              <p className="text-sm text-muted-foreground">{a.institution.name}</p>
+            )}
+            {(a.orcid || a.namesakes > 0) && (
+              <p className="flex flex-wrap gap-x-3 text-sm">
+                {a.orcid && (
+                  <a
+                    href={`https://orcid.org/${a.orcid}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`ORCID of ${a.name}`}
+                    className="text-link underline-offset-4 hover:underline"
+                  >
+                    ORCID
+                  </a>
+                )}
+                {a.namesakes > 0 && (
+                  <span
+                    className="text-muted-foreground"
+                    title={`Author ID ${a.author_id}. Institution and ORCID tell them apart.`}
+                  >
+                    1 of {a.namesakes + 1} authors with this name
+                  </span>
+                )}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {authors.length > AUTHORS_SHOWN && (
+        <Button variant="outline" size="sm" aria-expanded={all} onClick={() => setAll((s) => !s)}>
+          {all ? "Show fewer" : `Show all ${authors.length}`}
+        </Button>
+      )}
     </section>
-  );
-}
-
-/** Direct references and citations of the root, plus papers further out grouped by hop. */
-function CitationLists({ graph }: { graph: Graph }) {
-  const byId = new Map(graph.nodes.map((n) => [n.paper_id, n]));
-  const refs = graph.edges.filter((e) => e.citing_id === graph.root_id).map((e) => e.cited_id);
-  const citedBy = graph.edges.filter((e) => e.cited_id === graph.root_id).map((e) => e.citing_id);
-  const further = graph.nodes.filter((n) => n.depth >= 2);
-
-  if (graph.nodes.length <= 1) {
-    return (
-      <EmptyState>
-        No citations to or from other papers in the corpus. The pilot holds only links between
-        its own 353 papers.
-      </EmptyState>
-    );
-  }
-  return (
-    <div className="grid gap-6 md:grid-cols-2">
-      <PaperList title={`References (${refs.length})`} ids={refs} byId={byId} />
-      <PaperList title={`Cited by (${citedBy.length})`} ids={citedBy} byId={byId} />
-      {further.length > 0 && (
-        <div className="md:col-span-2">
-          <PaperList
-            title={`Further out (${further.length})`}
-            ids={further.map((n) => n.paper_id)}
-            byId={byId}
-            showDepth
-          />
-        </div>
-      )}
-      {graph.truncated && (
-        <p className="text-sm text-muted-foreground md:col-span-2">
-          Showing the first {graph.nodes.length} papers; pick fewer hops for the full list.
-        </p>
-      )}
-    </div>
-  );
-}
-
-function PaperList({
-  title,
-  ids,
-  byId,
-  showDepth = false,
-}: {
-  title: string;
-  ids: string[];
-  byId: Map<string, Graph["nodes"][number]>;
-  showDepth?: boolean;
-}) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
-      {ids.length === 0 ? (
-        <p className="text-sm text-muted-foreground">None in the corpus.</p>
-      ) : (
-        <ul className="space-y-1.5 text-sm">
-          {ids.map((pid) => {
-            const n = byId.get(pid);
-            return (
-              <li key={pid} className="flex items-baseline justify-between gap-3">
-                <Link href={`/papers/${pid}`} className="min-w-0 truncate hover:underline">
-                  {n?.title ?? pid}
-                </Link>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {showDepth && n ? `${n.depth} hops · ` : ""}
-                  {n?.year}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </div>
   );
 }

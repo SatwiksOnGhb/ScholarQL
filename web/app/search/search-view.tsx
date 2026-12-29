@@ -1,12 +1,12 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import { NativeSelect } from "@/components/native-select";
-import { EmptyState, QueryResult } from "@/components/query-state";
+import { QueryResult } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, unwrap } from "@/lib/api";
@@ -66,7 +66,7 @@ export function SearchView() {
     <div className="space-y-6">
       <form
         role="search"
-        className="space-y-3"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           update({ q: draft.trim() });
@@ -74,18 +74,19 @@ export function SearchView() {
       >
         <div className="flex gap-2">
           <Input
+            className="h-12 px-4 text-lg"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             aria-label="Search papers"
             placeholder="Describe what you're looking for…"
             maxLength={500}
           />
-          <Button type="submit" disabled={!draft.trim()}>
+          <Button type="submit" size="lg" disabled={!draft.trim()}>
             <Search data-icon="inline-start" />
             Search
           </Button>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           <label className="flex items-center gap-2">
             <span className="text-muted-foreground">From</span>
             <NativeSelect
@@ -116,33 +117,66 @@ export function SearchView() {
               ))}
             </NativeSelect>
           </label>
+          {(yearFrom || venueId) && (
+            <ul className="flex flex-wrap gap-2" aria-label="Active filters">
+              {yearFrom && (
+                <FilterChip onClear={() => update({ year_from: undefined })}>
+                  {yearFrom} or later
+                </FilterChip>
+              )}
+              {venueId && (
+                <FilterChip onClear={() => update({ venue_id: undefined })}>
+                  {venues.data?.venues.find((v) => v.venue_id === venueId)?.name ?? "One venue"}
+                </FilterChip>
+              )}
+            </ul>
+          )}
         </div>
       </form>
 
       {!q ? (
-        <EmptyState>
-          <p className="mb-3">Try a description, not just keywords:</p>
-          <div className="flex flex-wrap justify-center gap-2">
+        <section className="space-y-3" aria-labelledby="search-examples">
+          <h2 id="search-examples" className="text-lg font-semibold">
+            Describe the idea, not just keywords
+          </h2>
+          <ul className="panel divide-y overflow-hidden">
             {EXAMPLES.map((example) => (
-              <Button
-                key={example}
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setDraft(example);
-                  update({ q: example });
-                }}
-              >
-                {example}
-              </Button>
+              <li key={example}>
+                <button
+                  type="button"
+                  className="w-full px-4 py-3 text-left hover:bg-muted"
+                  onClick={() => {
+                    setDraft(example);
+                    update({ q: example });
+                  }}
+                >
+                  {example}
+                </button>
+              </li>
             ))}
-          </div>
-        </EmptyState>
+          </ul>
+        </section>
       ) : (
         <QueryResult query={results}>
           {(data) => <SearchResults hits={data.results} filtered={Boolean(yearFrom || venueId)} />}
         </QueryResult>
       )}
     </div>
+  );
+}
+
+function FilterChip({ children, onClear }: { children: ReactNode; onClear: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClear}
+        className="flex h-10 items-center gap-2 rounded-lg bg-muted px-3 hover:bg-secondary"
+      >
+        <span className="max-w-56 truncate">{children}</span>
+        <X className="size-4" aria-hidden="true" />
+        <span className="sr-only">, clear this filter</span>
+      </button>
+    </li>
   );
 }

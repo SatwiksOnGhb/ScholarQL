@@ -3,10 +3,9 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import settings
 from app.main import app
 from app.routers.papers import growth
-from tests.conftest import TEST_DATABASE_URL, needs_postgres
+from tests.conftest import app_on_test_database, needs_postgres
 
 pytestmark = needs_postgres
 
@@ -15,13 +14,8 @@ QLORA = "W7133233472"  # in the pilot, arXiv 2305.14314
 
 @pytest.fixture(scope="module")
 def client():
-    original = settings.database_url
-    settings.database_url = TEST_DATABASE_URL
-    try:
-        with TestClient(app) as c:
-            yield c
-    finally:
-        settings.database_url = original
+    with app_on_test_database(), TestClient(app) as c:
+        yield c
 
 
 def test_list_papers(client):

@@ -12,5 +12,6 @@ select = ["E", "F", "I", "UP", "B"]
 # formatted with Ruff, but long SQL/prompt strings and a few style rules are left as written
 [lint.per-file-ignores]
 "db/bench/**" = ["E501", "B905"]
+"db/demos/**" = ["E501"]  # mostly printed text and SQL
 "pipeline/**" = ["E501", "B905"]
 "engine/**" = ["E501", "B905", "B904", "B007", "E731"]

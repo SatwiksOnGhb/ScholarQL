@@ -13,7 +13,7 @@ from app.db import mongo, postgres
 from app.errors import register_error_handlers
 from app.limits import limiter
 from app.models.common import COMMON_RESPONSES, HealthResponse
-from app.routers import admin, ask, papers, reviewers, search
+from app.routers import admin, ask, authors, manage, papers, reviewers, search
 from app.services import engine
 
 
@@ -53,6 +53,8 @@ app.include_router(ask.router)  # B
 app.include_router(search.router)  # C
 app.include_router(reviewers.router)  # C
 app.include_router(admin.router)  # C
+app.include_router(authors.router)
+app.include_router(manage.router)
 
 
 @app.get("/health", tags=["meta"])

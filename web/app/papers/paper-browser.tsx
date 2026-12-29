@@ -45,19 +45,19 @@ export function PaperBrowser() {
 
   return (
     <section className="space-y-4" aria-labelledby="library-heading">
-      <h2 id="library-heading" className="text-lg font-semibold">
+      <h2 id="library-heading" className="sr-only">
         Paper library
       </h2>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
         <Input
-          className="max-w-xs"
+          className="min-w-52 flex-1"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
             setOffset(0);
           }}
           aria-label="Filter by title"
-          placeholder="Words in the title…"
+          placeholder="Words in the title"
         />
         <NativeSelect
           aria-label="Year"
@@ -93,39 +93,47 @@ export function PaperBrowser() {
       <QueryResult query={papers}>
         {(data) =>
           data.items.length === 0 ? (
-            <EmptyState>No papers match.</EmptyState>
+            <EmptyState>
+              No papers match. Try fewer words from the title{year ? ", or any year" : ""}.
+            </EmptyState>
           ) : (
             <>
-              <ol className="divide-y rounded-lg border" aria-label="Papers">
+              <ol className="panel divide-y" aria-label="Papers">
                 {data.items.map((p) => (
-                  <li key={p.paper_id} className="flex items-baseline justify-between gap-4 p-3">
-                    <div className="min-w-0">
-                      <Link href={`/papers/${p.paper_id}`} className="font-medium hover:underline">
+                  <li key={p.paper_id} className="flex items-start justify-between gap-6 px-5 py-4">
+                    <div className="min-w-0 space-y-1">
+                      <Link
+                        href={`/papers/${p.paper_id}`}
+                        className="paper-title block text-lg underline-offset-4 hover:underline"
+                      >
                         {p.title}
                       </Link>
-                      <p className="truncate text-xs text-muted-foreground">
+                      <p className="text-sm text-muted-foreground">
                         {[p.year, p.venue_name, p.authors.slice(0, 3).join(", ")]
                           .filter(Boolean)
                           .join(" · ")}
                         {p.authors.length > 3 && " et al."}
                       </p>
                     </div>
-                    <span
-                      className="shrink-0 text-xs text-muted-foreground tabular-nums"
-                      title="Citations in the corpus"
-                    >
-                      {p.citation_count} cit.
-                    </span>
+                    <p className="shrink-0 text-right" title="Citations from papers in this collection">
+                      <span className="block text-xl font-semibold tabular-nums">
+                        {p.citation_count.toLocaleString("en-US")}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {p.citation_count === 1 ? "citation" : "citations"}
+                      </span>
+                    </p>
                   </li>
                 ))}
               </ol>
-              <div className="flex items-center justify-between text-sm text-muted-foreground">
-                <span>
-                  {offset + 1}–{offset + data.items.length} of {data.total}
+              <div className="flex flex-wrap items-center justify-between gap-3 text-muted-foreground">
+                <span className="tabular-nums">
+                  {(offset + 1).toLocaleString("en-US")}–
+                  {(offset + data.items.length).toLocaleString("en-US")} of{" "}
+                  {data.total.toLocaleString("en-US")}
                 </span>
                 <div className="flex gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={offset === 0}
                     onClick={() => setOffset(Math.max(0, offset - PAGE))}
@@ -133,7 +141,6 @@ export function PaperBrowser() {
                     Previous
                   </Button>
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={offset + PAGE >= data.total}
                     onClick={() => setOffset(offset + PAGE)}

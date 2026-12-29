@@ -12,6 +12,10 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-scholarql}
       # Password of A's read-only role for B's engine (db/roles/reader.sql)
       SCHOLARQL_READER_PASSWORD: ${SCHOLARQL_READER_PASSWORD:-scholarql_reader}
+      # Password of the Manage page's role (db/roles/editor.sql)
+      SCHOLARQL_EDITOR_PASSWORD: ${SCHOLARQL_EDITOR_PASSWORD:-scholarql_editor}
+      # First account for the Manage page: username "admin" (this default is for local use only)
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-scholarql-admin}
       SCHOLARQL_SEED: ${SCHOLARQL_SEED:-pilot}  # "none" = empty tables
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
@@ -49,8 +53,9 @@ services:
       context: .  # repo root, so the image can include B's engine/
       dockerfile: api/Dockerfile
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-scholarql}:${POSTGRES_PASSWORD:-scholarql}@postgres:5432/${POSTGRES_DB:-scholarql}
+      # The API gets the two limited roles only, never the owner's login
       SCHOLARQL_DATABASE_URL: postgresql://scholarql_reader:${SCHOLARQL_READER_PASSWORD:-scholarql_reader}@postgres:5432/${POSTGRES_DB:-scholarql}
+      EDITOR_DATABASE_URL: postgresql://scholarql_editor:${SCHOLARQL_EDITOR_PASSWORD:-scholarql_editor}@postgres:5432/${POSTGRES_DB:-scholarql}
       MONGODB_URI: mongodb://${MONGO_USER:-scholarql}:${MONGO_PASSWORD:-scholarql}@mongodb:27017/?directConnection=true
       MONGODB_DB: ${MONGODB_DB:-scholarql}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}

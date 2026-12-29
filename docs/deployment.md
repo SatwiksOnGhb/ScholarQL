@@ -6,14 +6,14 @@ Four free services, one per part of the stack:
 |------|------|--------------|
 | Web app | **Vercel** | Next.js (`web/`) |
 | API | **Render** | FastAPI Docker image (`api/Dockerfile`), defined in `render.yaml` |
-| PostgreSQL | **Neon** | A's schema, B's 353-paper pilot, A's read-only role for B's engine |
+| PostgreSQL | **Neon** | A's schema, B's 353-paper pilot, and the website's two limited roles |
 | MongoDB | **Atlas M0** | `paper_content`, `author_profiles`, `query_logs` + 2 vector indexes |
 
 Do the steps in this order: the databases first (the API needs their URLs), then the API
 (the web app needs its URL), then the web app (the API's CORS setting needs its URL).
 Budget about 45 minutes the first time.
 
-Keep a scratch note of the four values you'll collect: `MONGODB_URI`, `DATABASE_URL`, the
+Keep a scratch note of the values you'll collect: `MONGODB_URI`, the two database URLs, the
 Render URL and the Vercel URL. **Never commit them** or paste them into GitHub.
 
 ---
@@ -68,15 +68,17 @@ is reserved for B's examples collection.
 1. Sign up at <https://neon.tech> and create a project `scholarql`, region
    **AWS Asia Pacific (Singapore)**, Postgres 17, database name `scholarql`.
 2. *Dashboard → Connect*: turn **Connection pooling off** and copy the connection string
-   (it ends in `?sslmode=require`). This is `DATABASE_URL`.
+   (it ends in `?sslmode=require`). This is the owner's login: it stays on your machine.
    The direct (non-pooled) string is deliberate: psycopg prepares repeated statements, which
    don't mix with the pooler's transaction mode; the API keeps its own small pool anyway.
 3. Copy the local database (B's pilot, or the full corpus after `pipeline/harvest.py`) to
-   Neon. Add two lines to the repo-root `.env` (never committed):
+   Neon. Add four lines to the repo-root `.env` (never committed):
 
    ```
    NEON_DATABASE_URL=<the connection string from step 2>
    NEON_READER_PASSWORD=<a strong password you choose>
+   NEON_EDITOR_PASSWORD=<another one: at least 16 letters and numbers>
+   NEON_ADMIN_PASSWORD=<another one: for "admin", the first account on the live Manage page>
    ```
 
    Then, from the repo root with the Docker stack running:
@@ -86,8 +88,27 @@ is reserved for B's examples collection.
    ```
 
    It copies every table, function, PageRank score and view with `pg_dump`/`psql` inside the
-   local postgres container, creates A's read-only `scholarql_reader` role, and prints the
-   `SCHOLARQL_DATABASE_URL` (the read-only connection string) for Render.
+   local postgres container, creates the `scholarql_reader` and `scholarql_editor` roles, and
+   prints `SCHOLARQL_DATABASE_URL` and `EDITOR_DATABASE_URL` for Render.
+
+### Updating a database that is already on Neon
+
+After pulling a new file in `db/migrations/`, run it on both databases (safe to repeat), and do
+Neon **before** pushing the code that needs it:
+
+```powershell
+uv run --project pipeline python db/upgrade.py          # local Docker database
+uv run --project pipeline python db/upgrade.py --neon   # Neon
+```
+
+The security, accounts and validation migrations (`20261229000400` to `...600`) need these steps
+in this order:
+
+1. Add `NEON_EDITOR_PASSWORD` and `NEON_ADMIN_PASSWORD` to `.env` and run the `--neon` upgrade.
+2. In Render, add `EDITOR_DATABASE_URL` (the upgrade prints it; put your password in).
+3. Push, sign in to the live Manage page as `admin`, and add the other accounts there.
+4. In Render, delete `DATABASE_URL`, so the owner's login is no longer on the server, and
+   `ADMIN_PASSWORD`, which isn't used any more.
 
 ## 3. Render (API)
 
@@ -95,8 +116,7 @@ is reserved for B's examples collection.
 2. *New → Blueprint*, pick the repo. Render reads `render.yaml` and proposes the
    `scholarql-api` service.
 3. Fill in the secrets it asks for:
-   - `DATABASE_URL`: from step 2
-   - `SCHOLARQL_DATABASE_URL`: the read-only string `load_neon.py` printed
+   - `SCHOLARQL_DATABASE_URL` and `EDITOR_DATABASE_URL`: the two strings `load_neon.py` printed
    - `GEMINI_API_KEY` / `GEMINI_MODEL`, `GROQ_API_KEY` / `GROQ_MODEL`: optional; without
      them B's engine uses its rule-based SQL compiler
    - `MONGODB_URI`: from step 1
@@ -135,7 +155,7 @@ Save; Render restarts the service.
 
 Open the Vercel URL:
 
-- [ ] Home page badge says **API ok · PostgreSQL ok · MongoDB ok** (the first visit after a
+- [ ] Bottom of the home page says **API working, PostgreSQL working, MongoDB working** (the first visit after a
       quiet spell can take ~1 minute: see "Free-tier behaviour")
 - [ ] **Search**: "contrastive learning" returns papers; the year filter narrows them
 - [ ] **Reviewers**: "Use an example" → Find reviewers returns names with matching papers
@@ -164,7 +184,7 @@ Every variable, with local and production values, is documented in
 
 | Variable | Set in | Value |
 |----------|--------|-------|
-| `DATABASE_URL` | Render | Neon connection string |
+| `EDITOR_DATABASE_URL` | Render | Neon string with the `scholarql_editor` user |
 | `SCHOLARQL_DATABASE_URL` | Render | Neon string with the `scholarql_reader` user |
 | `MONGODB_URI` | Render (and your shell, when loading data into Atlas) | Atlas `mongodb+srv://` string |
 | `MONGODB_DB` | `render.yaml` | `scholarql` |

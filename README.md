@@ -39,6 +39,11 @@ uv run python -m embed.embed_papers    # pilot abstracts -> paper_content + vect
 uv run python -m embed.build_authors   # author profiles for the reviewer finder
 ```
 
+To add or remove papers, open http://localhost:3000/manage (local password: `scholarql-admin`).
+A database created before 29 Dec 2026 needs `uv run --project pipeline python db/upgrade.py`
+once. How ACID, indexes, B+ trees and author names are handled:
+[`docs/features/database-features.md`](docs/features/database-features.md).
+
 If you started the stack before the pilot existed, wipe the old volumes first:
 `docker compose down -v` (database init scripts only run on empty volumes).
 

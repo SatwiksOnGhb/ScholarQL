@@ -1,16 +1,11 @@
-export const ROUTES = ["sql", "semantic", "hybrid"] as const;
-export type Route = (typeof ROUTES)[number];
+export { ROUTE_LABEL, ROUTES, type Route } from "@/components/route-badge";
+import type { Route } from "@/components/route-badge";
 
 /** Fixed color per route, on every chart (CSS variables defined in globals.css). */
 export const ROUTE_COLOR: Record<Route, string> = {
   sql: "var(--route-sql)",
   semantic: "var(--route-semantic)",
   hybrid: "var(--route-hybrid)",
-};
-export const ROUTE_LABEL: Record<Route, string> = {
-  sql: "SQL",
-  semantic: "Semantic",
-  hybrid: "Hybrid",
 };
 
 export function pct(ratio: number | null | undefined): string {

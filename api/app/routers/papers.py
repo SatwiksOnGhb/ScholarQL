@@ -9,6 +9,7 @@ from MongoDB paper_content.
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Query
@@ -18,6 +19,7 @@ from pymongo.errors import PyMongoError
 from app.db import mongo, postgres
 from app.errors import ApiError
 from app.models.common import NOT_FOUND, ErrorResponse
+from app.models.fields import Text
 from app.models.papers import (
     CitationEdge,
     CitationGraph,
@@ -55,7 +57,7 @@ async def _conn() -> AsyncIterator[psycopg.AsyncConnection]:
 
 @router.get("/papers", responses=UNAVAILABLE)
 async def list_papers(
-    q: str | None = Query(None, max_length=200, description="Words in the title"),
+    q: Annotated[Text | None, Query(max_length=200, description="Words in the title")] = None,
     year_from: int | None = Query(None, ge=1800, le=2100),
     year_to: int | None = Query(None, ge=1800, le=2100),
     venue_id: str | None = Query(None, max_length=64),
@@ -86,12 +88,12 @@ async def list_papers(
         "year": "p.publication_year DESC NULLS LAST, p.cited_by_count DESC",
     }[sort]
     sql = f"""
-        SELECT p.paper_id, p.title, p.publication_year, v.name AS venue_name,
+        SELECT p.paper_id, p.title, p.publication_year, p.venue_name,
                p.cited_by_count, p.pagerank_score, count(*) OVER () AS total,
                coalesce((SELECT array_agg(a.name ORDER BY au.author_order)
                          FROM authorship au JOIN author a USING (author_id)
                          WHERE au.paper_id = p.paper_id), '{{}}') AS authors
-        FROM paper p LEFT JOIN venue v USING (venue_id)
+        FROM public_paper p
         {where}
         ORDER BY {order}, p.paper_id
         LIMIT %s OFFSET %s"""
@@ -133,7 +135,9 @@ async def get_paper(paper_id: str) -> Paper:
             raise ApiError(404, "not_found", f"Paper {paper_id} not found")
         authors = await (
             await conn.execute(
-                """SELECT au.author_id, a.name, au.author_order,
+                """SELECT au.author_id, a.name, a.orcid, au.author_order,
+                          (SELECT count(*) - 1 FROM author x
+                           WHERE author_name_key(x.name) = author_name_key(a.name)) AS namesakes,
                           aff.institution_id, i.name AS institution_name, i.country_code
                    FROM authorship au
                    JOIN author a USING (author_id)
@@ -182,6 +186,8 @@ async def get_paper(paper_id: str) -> Paper:
                 author_id=a["author_id"],
                 name=a["name"],
                 author_order=a["author_order"],
+                orcid=a["orcid"],
+                namesakes=a["namesakes"],
                 institution=InstitutionRef(
                     institution_id=a["institution_id"],
                     name=a["institution_name"],

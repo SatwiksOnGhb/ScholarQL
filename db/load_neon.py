@@ -1,12 +1,14 @@
-"""Copy the local Docker PostgreSQL (pilot or full corpus) to Neon, then add the reader role.
+"""Copy the local Docker PostgreSQL (pilot or full corpus) to Neon, then add the two website roles.
 
 Copies everything A's schema defines: tables and data, indexes, functions, procedures,
-PageRank scores and the materialized views. Then runs db/roles/reader.sql so B's engine can
-connect read-only, and prints the SCHOLARQL_DATABASE_URL to paste into Render.
+PageRank scores and the materialized views. Then runs db/roles/reader.sql and editor.sql, so
+the website doesn't connect as the owner, and prints the two settings to paste into Render.
 
 Put these in the repo-root .env (never commit it):
     NEON_DATABASE_URL=postgresql://OWNER:PASSWORD@ep-xxx.REGION.aws.neon.tech/scholarql?sslmode=require
     NEON_READER_PASSWORD=<a strong password you choose for scholarql_reader>
+    NEON_EDITOR_PASSWORD=<another one, for scholarql_editor (the Manage page)>
+    NEON_ADMIN_PASSWORD=<another one, for "admin", the first account on the live Manage page>
 
 Then, from the repo root with the Docker stack running:
     uv run --project pipeline python db/load_neon.py            # first load (empty Neon)
@@ -37,11 +39,11 @@ def load_env() -> None:
                 os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def reader_url(owner_url: str, password: str) -> str:
-    """The same Neon URL with scholarql_reader as the user."""
+def role_url(owner_url: str, role: str, password: str) -> str:
+    """The same Neon URL with another user."""
     parts = urlsplit(owner_url)
     host = parts.netloc.rsplit("@", 1)[-1]
-    return urlunsplit(parts._replace(netloc=f"scholarql_reader:{quote(password, safe='')}@{host}"))
+    return urlunsplit(parts._replace(netloc=f"{role}:{quote(password, safe='')}@{host}"))
 
 
 def shell(local_tools: bool, script: str, env: dict[str, str]) -> None:
@@ -80,15 +82,20 @@ def main() -> None:
     )
     target = os.environ.get("NEON_DATABASE_URL")
     reader_pw = os.environ.get("NEON_READER_PASSWORD")
-    if not target or not reader_pw:
+    editor_pw = os.environ.get("NEON_EDITOR_PASSWORD")
+    admin_pw = os.environ.get("NEON_ADMIN_PASSWORD")
+    if not target or not reader_pw or not editor_pw or len(admin_pw or "") < 16:
         sys.exit(
-            "Set NEON_DATABASE_URL and NEON_READER_PASSWORD in .env (see the top of this file)."
+            "Set NEON_DATABASE_URL, NEON_READER_PASSWORD, NEON_EDITOR_PASSWORD and "
+            "NEON_ADMIN_PASSWORD (16 characters or more) in .env (see the top of this file)."
         )
 
     env = {
         "SOURCE_URL": source,
         "TARGET_URL": target,
         "SCHOLARQL_READER_PASSWORD": reader_pw,
+        "SCHOLARQL_EDITOR_PASSWORD": editor_pw,
+        "NEW_ADMIN_PASSWORD": admin_pw,
         "PGOPTIONS": "-c client_min_messages=warning",
     }
     reset = (
@@ -103,7 +110,19 @@ def main() -> None:
         "| grep -v '^COMMENT ON EXTENSION' "
         '| psql "$TARGET_URL" -v ON_ERROR_STOP=1 -q -o /dev/null'
     )
-    roles = f'psql "$TARGET_URL" -v ON_ERROR_STOP=1 -q -f {shlex.quote(args.roles_dir)}/reader.sql'
+    folder = shlex.quote(args.roles_dir)
+    roles = " && ".join(
+        f'psql "$TARGET_URL" -v ON_ERROR_STOP=1 -q -f {folder}/{role}.sql'
+        for role in ("reader", "editor")
+    )
+    # The local accounts have local passwords (one of them is in this repo): never take them live.
+    # The password goes through stdin and a variable, so it isn't in the command's arguments.
+    accounts = (
+        "printf '%s\\n' '\\getenv admin_password NEW_ADMIN_PASSWORD' "
+        "'BEGIN;' 'DELETE FROM account;' "
+        "\"SELECT create_account('admin', 'Admin', 'admin', :'admin_password');\" 'COMMIT;' "
+        '| psql "$TARGET_URL" -v ON_ERROR_STOP=1 -q -o /dev/null'
+    )
     check = (
         'psql "$TARGET_URL" -tA -c "SELECT count(*) || \' papers, \' || '
         "(SELECT count(*) FROM citation) || ' citations' FROM paper\""
@@ -111,13 +130,16 @@ def main() -> None:
 
     print("Copying the local database to Neon…", flush=True)
     shell(args.local_tools, reset + copy, env)
-    print("Creating the read-only role for B's engine…", flush=True)
+    print("Creating the website's two roles…", flush=True)
     shell(args.local_tools, roles, env)
+    print("Replacing the local accounts with one admin…", flush=True)
+    shell(args.local_tools, accounts, env)
     shell(args.local_tools, check, env)
     print(
         "\nDone. In Render, set\n"
-        f"  DATABASE_URL           = (your NEON_DATABASE_URL)\n"
-        f"  SCHOLARQL_DATABASE_URL = {reader_url(target, reader_pw)}"
+        f"  SCHOLARQL_DATABASE_URL = {role_url(target, 'scholarql_reader', reader_pw)}\n"
+        f"  EDITOR_DATABASE_URL    = {role_url(target, 'scholarql_editor', editor_pw)}\n"
+        "Leave DATABASE_URL unset there: the website doesn't need the owner's login."
     )
 
 

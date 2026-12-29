@@ -19,13 +19,15 @@ class Settings(BaseSettings):
 
     app_env: Literal["dev", "prod"] = "dev"
 
-    # Defaults match the Docker Compose ports, so running the API on the host just works
+    # Defaults match the Docker Compose ports, so running the API on the host just works.
+    # The owner's connection: only a fallback for the two below. Production doesn't need it.
     database_url: str = "postgresql://scholarql:scholarql@localhost:5432/scholarql"
-    # B's engine runs generated SQL as A's read-only role (db/roles/reader.sql); empty = use
-    # database_url (fine for local dev, not for production)
+    # Public pages and B's generated SQL: the read-only role (db/roles/reader.sql)
     scholarql_database_url: str = (
         "postgresql://scholarql_reader:scholarql_reader@localhost:5432/scholarql"
     )
+    # The Manage page: changes data only through functions (db/roles/editor.sql)
+    editor_database_url: str = ""
     mongodb_uri: str = "mongodb://scholarql:scholarql@localhost:27017/?directConnection=true"
     mongodb_db: str = "scholarql"
 
@@ -44,6 +46,18 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     # Shared with the jobs locally; the Docker image sets FASTEMBED_CACHE=/opt/fastembed
     fastembed_cache: str = str(Path.home() / ".cache" / "fastembed")
+
+    @field_validator(
+        "database_url",
+        "scholarql_database_url",
+        "editor_database_url",
+        "mongodb_uri",
+    )
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        # A trailing newline from a dashboard text box ends up inside the last option of the
+        # URI ("w=majority\n"): MongoDB then does the write but reports it as failed
+        return v.strip()
 
     @field_validator("cors_origin_regex")
     @classmethod

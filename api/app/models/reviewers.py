@@ -4,9 +4,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.models.fields import FilledText
+
 
 class ReviewerRequest(BaseModel):
-    abstract: str = Field(min_length=20, max_length=5000)
+    abstract: FilledText = Field(min_length=20, max_length=5000)
     author_ids: list[str] = Field(
         default_factory=list,
         max_length=20,

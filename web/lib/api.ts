@@ -45,7 +45,7 @@ export async function unwrap<T>(
   try {
     result = await request;
   } catch {
-    throw new ApiError(0, "network_error", `Can't reach the API at ${API_URL}. Is it running?`);
+    throw new ApiError(0, "network_error", "Can't reach the ScholarQL server.");
   }
   const { data, error, response } = result;
   if (error !== undefined || !response.ok) {

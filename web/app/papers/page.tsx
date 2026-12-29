@@ -14,13 +14,13 @@ export default function PapersPage() {
     <>
       <PageHeader
         title="Papers"
-        description="Topic trends, the most influential papers, and each paper's citation chain."
+        description="Browse the collection by influence or date, and see which topics grew from 2018 to 2024."
       />
-      <div className="space-y-10">
-        <TrendsChart />
+      <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <Suspense fallback={<LoadingState />}>
           <PaperBrowser />
         </Suspense>
+        <TrendsChart />
       </div>
     </>
   );

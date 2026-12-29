@@ -12,7 +12,7 @@ export function BarList({
     <ol className="space-y-3" aria-label={ariaLabel}>
       {items.map((item) => (
         <li key={item.label} className="space-y-1">
-          <p className="truncate text-sm" title={item.label}>
+          <p className="truncate" title={item.label}>
             {item.label}
           </p>
           <div className="flex items-center gap-2">
@@ -24,7 +24,7 @@ export function BarList({
               }}
               aria-hidden="true"
             />
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+            <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
               {item.value}
             </span>
           </div>

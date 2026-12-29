@@ -88,6 +88,8 @@ async def search_papers(text: str, k: int, filters: VectorFilters | None) -> lis
 
     results = []
     for paper_id, score in hits:
+        if summaries and paper_id not in summaries:
+            continue  # hidden or removed in PostgreSQL, but MongoDB hasn't caught up
         doc = content.get(paper_id, {})
         summary = summaries.get(paper_id)
         abstract = doc.get("abstract") or ""

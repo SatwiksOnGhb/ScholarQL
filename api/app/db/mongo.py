@@ -33,6 +33,7 @@ def connect() -> None:
         settings.mongodb_uri,
         serverSelectionTimeoutMS=3000,
         tz_aware=True,
+        w="majority",  # wins over whatever the URI says, so a typo there can't fail writes
         type_registry=TYPE_REGISTRY,
     )
 

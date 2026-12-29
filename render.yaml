@@ -17,9 +17,10 @@ services:
         value: prod
       - key: MONGODB_DB
         value: scholarql
-      - key: DATABASE_URL  # Neon connection string (owner role)
+      # No DATABASE_URL: the owner's login stays off the server
+      - key: SCHOLARQL_DATABASE_URL  # Neon, read-only scholarql_reader role (public pages, engine)
         sync: false
-      - key: SCHOLARQL_DATABASE_URL  # Neon, A's read-only scholarql_reader role (B's engine)
+      - key: EDITOR_DATABASE_URL  # Neon, scholarql_editor role (Manage page)
         sync: false
       - key: GEMINI_API_KEY  # optional LLM for B's engine
         sync: false

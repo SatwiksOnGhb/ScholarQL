@@ -31,13 +31,19 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U scholarql" --health-interval 5s
           --health-timeout 5s --health-retries 10
+      # Plain MongoDB (no vector search) for the test that changes reach both databases
+      mongodb:
+        image: mongo:8
+        ports: ["27017:27017"]
     env:
+      TEST_MONGODB_URI: mongodb://localhost:27017/?directConnection=true
       PGHOST: localhost
       PGUSER: scholarql
       PGPASSWORD: scholarql
       PGDATABASE: scholarql
       TEST_DATABASE_URL: postgresql://scholarql:scholarql@localhost:5432/scholarql
       TEST_READER_URL: postgresql://scholarql_reader:ci_reader@localhost:5432/scholarql
+      TEST_EDITOR_URL: postgresql://scholarql_editor:ci_editor@localhost:5432/scholarql
     steps:
       - uses: actions/checkout@v7
 
@@ -62,11 +68,14 @@ jobs:
           (cd pipeline && uv lock --check)
 
       # Same steps as db/init does in Docker
-      - name: Load A's schema, B's pilot data and the reader role
+      - name: Load A's schema, B's pilot data and the roles
         run: |
           sed -n '/^-- migrate:up/,/^-- migrate:down/p' db/migrations/*.sql | psql -v ON_ERROR_STOP=1 -q
-          psql -v ON_ERROR_STOP=1 -q -f db/seed/pilot.sql
+          PGOPTIONS="-c scholarql.bulk_load=on" psql -v ON_ERROR_STOP=1 -q -f db/seed/pilot.sql
           SCHOLARQL_READER_PASSWORD=ci_reader psql -v ON_ERROR_STOP=1 -q -f db/roles/reader.sql
+          SCHOLARQL_EDITOR_PASSWORD=ci_editor psql -v ON_ERROR_STOP=1 -q -f db/roles/editor.sql
+          POSTGRES_USER=$PGUSER POSTGRES_DB=$PGDATABASE sh db/init/05-admin.sh
+          (cd api && uv run --frozen python ../db/demos/security.py --dsn "$TEST_DATABASE_URL" --reader "$TEST_READER_URL" --editor "$TEST_EDITOR_URL")
 
       - name: API tests
         working-directory: api

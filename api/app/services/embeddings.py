@@ -33,5 +33,15 @@ def _embed(text: str) -> list[float]:
     return [float(x) for x in vector]
 
 
+def _embed_document(title: str, abstract: str) -> list[float]:
+    # The same text the embedding job uses (jobs/embed/embed_papers.py)
+    vector = next(iter(_get_model().passage_embed([f"{title}. {abstract}"])))
+    return [float(x) for x in vector]
+
+
+async def embed_paper(title: str, abstract: str) -> list[float]:
+    return await asyncio.to_thread(_embed_document, title, abstract)
+
+
 async def embed_query(text: str) -> list[float]:
     return await asyncio.to_thread(_embed, text)

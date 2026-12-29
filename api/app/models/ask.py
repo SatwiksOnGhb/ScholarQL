@@ -8,11 +8,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.models.fields import FilledText, Text
+
 Route = Literal["sql", "semantic", "hybrid"]
 
 
 class AskRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=500)
+    question: FilledText = Field(min_length=3, max_length=500)
 
 
 class Answer(BaseModel):
@@ -34,7 +36,7 @@ class AskResponse(Answer):
 class FeedbackRequest(BaseModel):
     query_id: str = Field(pattern=r"^[0-9a-f]{24}$", description="query_id from POST /ask")
     correct: bool
-    comment: str | None = Field(None, max_length=1000)
+    comment: Text | None = Field(None, max_length=1000)
 
 
 class FeedbackResponse(BaseModel):

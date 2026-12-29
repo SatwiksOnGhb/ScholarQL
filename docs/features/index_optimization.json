@@ -1,0 +1,87 @@
+{
+  "values": {
+    "title": "GPT-4 Technical Report",
+    "author": "Yang Liu",
+    "topic": "Face and Expression Recognition",
+    "institution": "Karlsruhe Institute of Technology",
+    "orcid": "0009-0009-9992-8020"
+  },
+  "before": {
+    "Find paper by its title": {
+      "median_ms": 22.784,
+      "pages_read": 1259,
+      "rows": 1
+    },
+    "Papers by an author's name": {
+      "median_ms": 21.198,
+      "pages_read": 1560,
+      "rows": 89
+    },
+    "Co-authors of an author's name": {
+      "median_ms": 22.328,
+      "pages_read": 3496,
+      "rows": 418
+    },
+    "Papers tagged with a topic": {
+      "median_ms": 15.956,
+      "pages_read": 3551,
+      "rows": 493
+    },
+    "Authors at an institution": {
+      "median_ms": 15.774,
+      "pages_read": 3590,
+      "rows": 204
+    },
+    "Authors sharing a name (accents ignored)": {
+      "median_ms": 168.202,
+      "pages_read": 1163,
+      "rows": 43
+    },
+    "Author by ORCID": {
+      "median_ms": 4.334,
+      "pages_read": 1163,
+      "rows": 1
+    }
+  },
+  "after": {
+    "Find paper by its title": {
+      "median_ms": 0.075,
+      "pages_read": 4,
+      "rows": 1
+    },
+    "Papers by an author's name": {
+      "median_ms": 0.305,
+      "pages_read": 443,
+      "rows": 89
+    },
+    "Co-authors of an author's name": {
+      "median_ms": 1.328,
+      "pages_read": 2379,
+      "rows": 418
+    },
+    "Papers tagged with a topic": {
+      "median_ms": 1.131,
+      "pages_read": 1489,
+      "rows": 493
+    },
+    "Authors at an institution": {
+      "median_ms": 1.079,
+      "pages_read": 2049,
+      "rows": 204
+    },
+    "Authors sharing a name (accents ignored)": {
+      "median_ms": 0.075,
+      "pages_read": 46,
+      "rows": 43
+    },
+    "Author by ORCID": {
+      "median_ms": 0.059,
+      "pages_read": 4,
+      "rows": 1
+    }
+  },
+  "removed_bytes": {
+    "citation_citing_idx": 4947968,
+    "authorship_paper_order_idx": 6299648
+  }
+}

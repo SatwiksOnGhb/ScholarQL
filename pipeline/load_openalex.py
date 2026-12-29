@@ -33,6 +33,12 @@ def doi_value(value: str | None) -> str | None:
     )
 
 
+def orcid_value(value: str | None) -> str | None:
+    """The bare ORCID ("0000-0002-1825-0097"), or None if it isn't one."""
+    match = re.search(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]$", (value or "").strip().upper())
+    return match.group() if match else None
+
+
 def arxiv_value(work: dict[str, Any]) -> str | None:
     raw = (work.get("ids") or {}).get("arxiv")
     if raw:
@@ -118,7 +124,19 @@ def topic_rows(topic: dict[str, Any] | None) -> list[tuple[int, dict[str, Any]]]
     return result
 
 
-def load_batch(connection: psycopg.Connection, works: list[dict[str, Any]]) -> None:
+def manual_changes(connection: psycopg.Connection) -> tuple[dict[str, str], set[str]]:
+    """Author merges ({merged ID: kept ID}) and papers removed or edited in the app, so loading
+    the same file again doesn't undo them."""
+    merged = dict(connection.execute("SELECT removed_id, kept_id FROM author_merge").fetchall())
+    skip = connection.execute(
+        "SELECT paper_id FROM removed_paper UNION SELECT paper_id FROM edited_paper"
+    )
+    return merged, {row[0] for row in skip}
+
+
+def load_batch(
+    connection: psycopg.Connection, works: list[dict[str, Any]], merged: dict[str, str]
+) -> None:
     venues: dict[str, tuple[Any, ...]] = {}
     institutions: dict[str, tuple[Any, ...]] = {}
     authors: dict[str, tuple[Any, ...]] = {}
@@ -198,7 +216,15 @@ def load_batch(connection: psycopg.Connection, works: list[dict[str, Any]]) -> N
             author_name = (author.get("display_name") or "").strip()
             if not author_id or not author_name:
                 continue
-            authors[author_id] = (author_id, author_name, None, None)
+            if author_id in merged:
+                author_id = merged[author_id]  # the kept record already has its own name
+            else:
+                authors[author_id] = (
+                    author_id,
+                    author_name,
+                    orcid_value(author.get("orcid")),
+                    None,
+                )
             authorships[(paper_id, author_id)] = (paper_id, author_id, order)
             for institution in authorship.get("institutions") or []:
                 institution_id = short_id(institution.get("id"))
@@ -230,7 +256,8 @@ def load_batch(connection: psycopg.Connection, works: list[dict[str, Any]]) -> N
         if authors:
             cursor.executemany(
                 """INSERT INTO author (author_id,name,orcid,h_index) VALUES (%s,%s,%s,%s)
-                   ON CONFLICT (author_id) DO UPDATE SET name=EXCLUDED.name""",
+                   ON CONFLICT (author_id) DO UPDATE SET name=EXCLUDED.name,
+                     orcid=coalesce(EXCLUDED.orcid,author.orcid)""",
                 authors.values(),
             )
         for level in sorted(topics_by_level):
@@ -301,19 +328,24 @@ def main() -> None:
                 doi_to_paper[doi] = paper_id
 
     with psycopg.connect(dsn) as connection:
+        connection.execute("SELECT start_bulk_load('OpenAlex harvest')")  # one audit entry
+        merged, skip = manual_changes(connection)
         batch: list[dict[str, Any]] = []
         loaded = 0
         for line in args.input.open(encoding="utf-8"):
-            batch.append(json.loads(line))
+            work = json.loads(line)
+            if short_id(work.get("id")) in skip:
+                continue
+            batch.append(work)
             if len(batch) >= BATCH_SIZE:
                 with connection.transaction():
-                    load_batch(connection, batch)
+                    load_batch(connection, batch, merged)
                 loaded += len(batch)
                 print(f"Loaded {loaded} work records")
                 batch.clear()
         if batch:
             with connection.transaction():
-                load_batch(connection, batch)
+                load_batch(connection, batch, merged)
             loaded += len(batch)
             print(f"Loaded {loaded} work records")
 
@@ -328,7 +360,7 @@ def main() -> None:
                     for line in args.input.open(encoding="utf-8"):
                         work = json.loads(line)
                         citing_id = short_id(work.get("id"))
-                        if not citing_id:
+                        if not citing_id or citing_id in skip:
                             continue
                         for cited in work.get("referenced_works") or []:
                             cited_id = short_id(cited)
@@ -342,7 +374,7 @@ def main() -> None:
                                 citing_id = arxiv_to_paper.get(
                                     re.sub(r"v\d+$", "", record.get("arxiv_id") or "")
                                 )
-                            if not citing_id:
+                            if not citing_id or citing_id in skip:
                                 continue
                             for reference in record.get("references") or []:
                                 external = reference.get("external_ids") or {}

@@ -4,6 +4,7 @@
 if [ "${SCHOLARQL_SEED:-pilot}" = "none" ]; then
   echo "SCHOLARQL_SEED=none: skipping seed data"
 else
-  psql -v ON_ERROR_STOP=1 -q --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
+  # bulk_load: the seed is not logged row by row in audit_log
+  PGOPTIONS="-c scholarql.bulk_load=on" psql -v ON_ERROR_STOP=1 -q --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
     -f /scholarql-db/seed/pilot.sql || exit 1
 fi

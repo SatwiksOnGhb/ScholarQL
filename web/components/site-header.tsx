@@ -1,21 +1,22 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { ActiveNav } from "@/components/active-nav";
-import { NavList } from "@/components/nav";
+import { ActiveNav, Nav } from "@/components/active-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export function SiteHeader() {
   return (
-    <header className="border-b bg-background">
-      <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-6 px-4">
-        <Link href="/" className="shrink-0 font-semibold tracking-tight">
+    <header className="relative border-b bg-card">
+      <div className="mx-auto flex h-16 w-full max-w-[77rem] items-center gap-3 px-4 sm:px-6">
+        <Link href="/" className="mr-3 shrink-0 text-lg font-semibold tracking-tight">
           ScholarQL
         </Link>
         {/* usePathname() can't resolve on dynamic routes like /papers/[id] during
             prerendering, so the active-link nav needs a Suspense fallback */}
-        <Suspense fallback={<NavList />}>
+        <Suspense fallback={<Nav />}>
           <ActiveNav />
         </Suspense>
+        <ThemeToggle />
       </div>
     </header>
   );

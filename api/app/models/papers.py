@@ -24,6 +24,10 @@ class PaperAuthor(BaseModel):
     author_id: str
     name: str
     author_order: int
+    orcid: str | None = Field(None, description="The author's ORCID, e.g. 0000-0002-1825-0097")
+    namesakes: int = Field(
+        0, description="Other authors in the corpus with the same name (accents and case ignored)"
+    )
     institution: InstitutionRef | None = Field(
         None, description="Affiliation on this paper's byline (author_affiliation)"
     )
